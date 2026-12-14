@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" role="img" aria-label="First Light">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#092832"/><stop offset="1" stop-color="#287c76"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffe8ad"/><stop offset="1" stop-color="#ff9365"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h900v640H0z"/>
+  <circle fill="url(#sun)" cx="530" cy="269" r="150"/>
+  <path d="M0 288Q170 205 377 345T900 203V640H0Z" fill="#10505c"/>
+  <path d="M0 329Q250 520 535 364T900 302V640H0Z" fill="#0b3441"/>
+  <path d="M0 506Q126 310 545 463T900 407V640H0Z" fill="#051e2b"/>
+  <g transform="rotate(-19 540 405)" stroke="#d1f5d6" fill="none">
+    <path d="M0 335H920M0 360H920M0 385H920M0 410H920M0 435H920M0 460H920" stroke-width="2"/>
+    <path d="M250 335V460M395 335V460M531 335V460M658 335V460M777 335V460" opacity=".6" stroke-width="3"/>
+    <g stroke="#8af1d0" stroke-width="4" fill="#092832">
+      <circle cx="467" cy="385" r="15"/><circle cx="594" cy="360" r="15"/>
+      <circle cx="717" cy="410" r="15"/>
+    </g>
+  </g>
+</svg>

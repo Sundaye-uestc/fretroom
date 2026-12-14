@@ -1,0 +1,87 @@
+{
+  "id": "first-light",
+  "title": "First Light",
+  "artist": "Fretroom",
+  "version": "原创练习 · 01",
+  "style": "Blues",
+  "category": "单音练习",
+  "bpm": 80,
+  "duration": 13.5,
+  "offset": 0,
+  "art": "media/first-light/cover.svg",
+  "notation": "fretroom-v1",
+  "theme": "seafoam",
+  "revision": "1",
+  "tuning": "标准调弦",
+  "strings": "E A D G B E",
+  "phrases": [
+    [
+      0,
+      "滑弦与回应",
+      1,
+      "三弦 5 滑到 7。第二次弹到 7 品时勾回 5 品，再落在四弦。",
+      false
+    ],
+    [
+      4.5,
+      "击勾与转弦",
+      2,
+      "二弦 5 击到 8，再回到 5。尽量让连奏和拨弦的音量接近。",
+      false
+    ],
+    [
+      7.5,
+      "预推后下滑",
+      3,
+      "二弦 10 品预推全音到 B，拨响后放回 A，再滑到 8 品的 G。",
+      false
+    ],
+    [
+      10.5,
+      "推弦与收束",
+      4,
+      "三弦 7 品推到 E 再放回。用二弦 5 品的 E 作为音高参照。",
+      false
+    ]
+  ],
+  "groups": [
+    [
+      "滑弦与回应",
+      1
+    ],
+    [
+      "击勾与转弦",
+      2
+    ],
+    [
+      "预推后下滑",
+      3
+    ],
+    [
+      "推弦与收束",
+      4
+    ]
+  ],
+  "files": [
+    {
+      "url": "media/first-light/first-light.mp4",
+      "kind": "video",
+      "label": "同步指板与 TAB",
+      "name": "First Light.mp4"
+    },
+    {
+      "url": "media/first-light/first-light.pdf",
+      "kind": "pdf",
+      "label": "打印谱",
+      "name": "First Light.pdf"
+    },
+    {
+      "url": "media/first-light/first-light.txt",
+      "kind": "text",
+      "label": "文字六线谱",
+      "name": "First Light.txt"
+    }
+  ],
+  "cards": true,
+  "info": "每句一小节。听两拍预备，跟着指板练滑弦、击勾和推弦。"
+}
