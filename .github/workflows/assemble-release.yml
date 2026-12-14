@@ -1,0 +1,33 @@
+name: Assemble checked songbook archives
+on:
+  workflow_dispatch:
+    inputs:
+      source_id:
+        description: Draft release containing numbered ZIP parts
+        required: true
+        type: string
+      target_id:
+        description: Draft release for verified ZIP files
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: fretroom-songbook
+  cancel-in-progress: false
+jobs:
+  assemble:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reassemble and compare SHA-256 fingerprints
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_ID: ${{ inputs.source_id }}
+          TARGET_ID: ${{ inputs.target_id }}
+        run: |
+          python3 scripts/assemble_release.py "$SOURCE_ID" "$TARGET_ID" docs/songbook-parts.json
