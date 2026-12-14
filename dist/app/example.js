@@ -1,0 +1,1 @@
+window.FRETROOM_EXAMPLE = [];
