@@ -4,6 +4,26 @@
 
 下载并解压 [Fretroom](https://github.com/Sundaye-uestc/fretroom/archive/refs/heads/main.zip)，用浏览器打开 `dist/index.html`。自带原创练习 **First Light**，听两拍预备后跟着指板和六线谱弹奏。首次使用无需安装依赖，也无需登录。
 
+## 七曲练习包
+
+[全部单曲下载](https://github.com/Sundaye-uestc/fretroom/releases/tag/songbook-2026-12-14) · [七曲纯谱合集](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-14/Fretroom-TAB.zip) · [Purple Rain 单轨 GP5](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-14/Purple-Rain-Syracuse-1985.gp5)
+
+七个离线包收录 970 句。选择一首下载，完整解压后打开包内的 `index.html`。每首包含同步跟弹视频、逐句谱卡、PDF、GP5 和文字谱。只看谱可直接下载纯谱合集。
+
+| 曲目 | 演奏者 | 乐句 | 下载大小 |
+| --- | --- | ---: | ---: |
+| [Purple Rain](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-14/Fretroom-purple-rain.zip) | [Prince & The Revolution](https://www.bilibili.com/video/BV1DvVuz4EGH/) | 109 | 389.1 MiB |
+| [Neo-Soul](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-14/Fretroom-neo-soul.zip) | [飘飘老徐](https://www.bilibili.com/video/BV1184y1N77f/) | 42 | 69.9 MiB |
+| [我心永恒](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-14/Fretroom-my-heart-will-go-on.zip) | [Evlee](https://www.bilibili.com/video/BV1f2421T7ac/) | 60 | 124.3 MiB |
+| [Telegraph Road](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-14/Fretroom-telegraph-road.zip) | [Dire Straits](https://www.bilibili.com/video/BV1kz421878n/) | 149 | 308.6 MiB |
+| [Tunnel of Love](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-14/Fretroom-tunnel-of-love.zip) | [Dire Straits](https://www.bilibili.com/video/BV18M4m167Sn/) | 130 | 253.0 MiB |
+| [Wish You Were Here](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-14/Fretroom-wish-you-were-here.zip) | [Pink Floyd](https://www.bilibili.com/video/BV1mU4y1b7Dg/) | 63 | 169.6 MiB |
+| [Concerto for Electric Guitar](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-14/Fretroom-concerto-for-electric-guitar.zip) | [Eric Clapton](https://www.bilibili.com/video/BV1BFuQz2Eaw/) | 417 | 648.9 MiB |
+
+《Purple Rain》的 GP5 按整场演出计时，03:16 左右开始主音，主独奏可跳至第 034 句。标有「近似」的乐句仍有局部听写疑点。
+
+## 播放器预览
+
 ![First Light 的预推弦练习，指板与六线谱同步高亮](docs/player.png)
 
 ## 开始练习
@@ -65,4 +85,4 @@ python3 tests/catalog.py
 
 ## License
 
-代码与原创示例采用 [MIT 许可证](LICENSE)。图标沿用 [Lucide 和 Feather 的许可声明](dist/app/lucide-LICENSE.txt)。仓库仅附带原创练习。
+代码与原创示例采用 [MIT 许可证](LICENSE)。图标沿用 [Lucide 和 Feather 的许可声明](dist/app/lucide-LICENSE.txt)。源代码包只附带原创练习。Releases 中的演出、录音和相关曲目不在播放器的 MIT 许可范围内。
