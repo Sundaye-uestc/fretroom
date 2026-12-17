@@ -1,20 +1,131 @@
 (() => {
   'use strict';
 
+  // Local to this page, so navigating to a card and back doesn't discard a chosen file.
+  let alibisLyrics = [];
+  function parseLrc(text) {
+    const offset = Number(text.match(/\[offset:\s*([+-]?\d{1,7})\s*\]/i)?.[1] || 0);
+    const times = new Map();
+    for (const line of text.split(/\r\n?|\n/)) {
+      const stamps = line.matchAll(/\[(\d{1,3}):([0-5]\d)(?:[.:](\d{1,3}))?\]/g);
+      const words = line.replace(/[\[<]\d{1,3}:[0-5]\d(?:[.:]\d{1,3})?[\]>]/g, '').trim();
+      for (const [, m, s, fraction = ''] of stamps) {
+        const ms = (60 * m + Number(s)) * 1000 + Number(fraction.padEnd(3, '0')) - offset;
+        if (!times.has(ms)) times.set(ms, new Set());
+        if (words) times.get(ms).add(words);
+      }
+    }
+    // English and its translation sometimes appear in separate, unsorted blocks.
+    const chinese = line => /[\u3400-\u9fff]/.test(line);
+    return Array.from(times, ([ms, lines]) => ({
+      t: ms / 1000, lines: [...lines].sort((a,b) => chinese(a) - chinese(b))
+    })).sort((a,b) => a.t - b.t);
+  }
+
+  function mountLyrics(host, controls, on, notify, now, signal) {
+    const picker = controls.querySelector('input');
+    const open = controls.querySelector('[data-lrc-open]');
+    const clear = controls.querySelector('[data-lrc-clear]');
+    const panel = host.querySelector('.pr-lyric-area');
+    const strip = panel.querySelector('.pr-lyrics');
+    let shown = -1, request = 0, motion;
+    function update(t) {
+      const cues = alibisLyrics;
+      let lo = 0, hi = cues.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (cues[mid].t <= t) lo = mid + 1;
+        else hi = mid;
+      }
+      // Blank timestamps and long instrumental gaps reveal the original chord panel.
+      const cue = cues[lo - 1];
+      const index = cue?.lines.length && t - cue.t < 10 ? lo - 1 : -1;
+      if (index === shown) return;
+      const scroll = shown >= 0 && index === shown + 1;
+      shown = index;
+      motion?.cancel();
+      panel.hidden = index < 0;
+      strip.replaceChildren();
+      if (panel.hidden) return;
+      for (let i = index - 2; i <= index + 1; ++i) {
+        const row = document.createElement('div');
+        const other = cues[i];
+        if (other && Math.abs(other.t - cue.t) <= 10) {
+          for (const text of other.lines.slice(0, 2)) {
+            const line = document.createElement('span');
+            line.textContent = text;
+            row.append(line);
+          }
+        }
+        strip.append(row);
+      }
+      if (scroll && strip.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        motion = strip.animate([{transform:'translateY(33.333%)'}, {transform:'translateY(0)'}],
+          {duration:270, easing:'ease-out'});
+      }
+    }
+    function apply(cues) {
+      alibisLyrics = cues;
+      open.textContent = cues.length ? '更换 LRC 歌词' : '导入 LRC 歌词';
+      clear.hidden = !cues.length;
+      shown = -2;
+      update(now());
+    }
+    on(open, 'click', () => picker.click());
+    on(clear, 'click', () => { ++request; apply([]); notify('已移除歌词'); });
+    on(picker, 'change', async () => {
+      const file = picker.files[0];
+      if (!file) return;
+      picker.value = '';
+      const id = ++request;
+      if (file.size > 1024 * 1024) return notify('请选择 1 MB 以内的 LRC 文件');
+      try {
+        const bytes = await file.arrayBuffer();
+        if (signal.aborted || id !== request) return;
+        const bom = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
+        const encoding = bom[0] === 255 && bom[1] === 254 ? 'utf-16le' :
+          bom[0] === 254 && bom[1] === 255 ? 'utf-16be' : 'utf-8';
+        let text;
+        try { text = new TextDecoder(encoding, {fatal:true}).decode(bytes); }
+        catch { text = new TextDecoder('gb18030').decode(bytes); }
+        const cues = parseLrc(text);
+        if (!cues.some(c => c.lines.length)) return notify('未找到带时间戳的歌词，请检查 LRC 文件');
+        apply(cues);
+        notify('已载入本地歌词，唱段开始时显示');
+      } catch {
+        if (!signal.aborted && id === request) notify('无法读取歌词，请检查文件');
+      }
+    });
+    apply(alibisLyrics);
+    return update;
+  }
+
   // Times stay relative to the local clip. Only labels use the source offset.
   window.mountPlayer = (host, song, src, opts = {}) => {
     const rows = song.phrases?.length ? song.phrases : [[0, '完整练习', 1, '', false]];
     const active = rows.flatMap((p, i) => p[2] ? [i] : []);
     const groups = (song.groups || []).map(([title, n]) => [title, active[n - 1]]);
-    const mixed = Array.isArray(song.strumPhrases);
+    const mixed = Array.isArray(song.strumPhrases) && song.strumPhrases.length > 0;
     const strums = new Set(mixed ? song.strumPhrases : []);
     const parts = rows.map(([, , n]) => !n ? 'rest' : strums.has(n) ? 'strum' : 'lead');
-    const modes = [['all', '全部'], ['lead', '只播主音'], ['strum', '只练扫弦']];
+    const alibis = song.id === 'no-alibis';
+    const album = song.id === 'holy-mother' || alibis;
+    const lyricTools = alibis && host.parentElement?.querySelector('.lrc-tools');
+    const original = album ? '专辑原声' : '现场原声';
+    const partNames = {strum:song.partLabel || (album ? '伴奏' : '扫弦'), lead:album && !alibis ? '独奏' : '主音'};
+    const modes = [
+      ['all', '全部'],
+      ['lead', album ? '只练' + partNames.lead : '只播主音'],
+      ['strum', song.partLabel ? '只练' + song.partLabel : alibis ? '只练伴奏' : album ? '唱段伴奏' : '只练扫弦']
+    ];
     let sections = groups;
     const focusTrack = song.files?.find(f => f.kind === 'audio' && f.url && f.role === 'guitar-focus');
     const hasRests = active.length > 0 && active.length < rows.length;
-    const startAtZero = song.startAtZero === true;
+    const fullNeo = song.id === 'neo-soul' && !!song.revision;
+    const startAtZero = song.startAtZero === true || fullNeo || album;
     let mode = !mixed && hasRests && opts.time == null && !startAtZero ? 'lead' : 'all';
+    if(mixed && song.partLabel && opts.part==='arpeggio') mode='strum';
+    if(mixed && song.partLabel && opts.part==='lead') mode='lead';
     const visible = j => mode === 'all' || parts[j] === mode;
     const firstLead = parts.indexOf('lead');
     let length = song.duration || 0;
@@ -30,21 +141,23 @@
     };
     const btn = (id, title, body) => '<button type="button" class="pr-' + id +
       '" title="' + title + '" aria-label="' + title + '">' + body + '</button>';
-    const speeds = (startAtZero||song.hands) ? [.35, .5, .65, .75, .85, 1] : [.5, .65, .75, .85, 1];
+    const speeds = (startAtZero || song.hands) ? [.35, .5, .65, .75, .85, 1] : [.5, .65, .75, .85, 1];
     const optionList = options => options.map(([title, value]) =>
       '<option value="' + value + '">' + esc(title) + '</option>').join('');
     const select = (name, title, options) => '<label class="pr-select"><select class="pr-' +
       name + '" aria-label="' + title + '" title="' + title + '">' + optionList(options) +
       '</select>' + icon('ChevronDown', 15) + '</label>';
     const filters = mixed ? '<div class="pr-modes" role="group" aria-label="练习范围">' +
-      modes.map(([id, title]) => btn(id, title, title)).join('') + '</div>'
+      modes.map(([id, title]) => btn(id, esc(title), esc(title))).join('') + '</div>'
       : hasRests ? btn('only', startAtZero ? '跳过休止段' : '自动跳过主音休止段',
         startAtZero ? '只播吉他' : '只播主音') : '';
 
     host.innerHTML = '<div class="pr-layout">' +
       '<section class="pr-deck" aria-label="跟弹播放器">' +
         '<div class="pr-screen"><video class="pr-film" playsinline preload="auto" aria-label="' +
-          esc(song.title) + '"></video><span class="pr-notice" role="status" hidden></span></div>' +
+          esc(song.title) + '"></video>' +
+          (lyricTools ? '<div class="pr-lyric-area" hidden><div class="pr-lyric-frame"><div class="pr-lyric-mask"><div class="pr-lyrics"></div></div></div></div>' : '') +
+          '<span class="pr-notice" role="status" hidden></span></div>' +
         '<div class="pr-controls"><div class="pr-track">' +
           (focusTrack ? btn('focus', '吉他增强', icon('AudioLines', 16) + '吉他增强') : '') +
           '<time class="pr-clock"></time>' +
@@ -72,9 +185,9 @@
           btn('begin', '从视频开头播放', '从头播放') + '</div>' : '') +
         '<div class="pr-list">' + rows.map(([t, title, num, , approx], j) =>
           '<button type="button" class="pr-row' + (num ? '' : ' pr-rest') + '" data-i="' + j + '">' +
-            '<span class="pr-no">' + (num ? String(num).padStart(2, '0') : '·') + '</span>' +
+            '<span class="pr-no">' + (num ? String(num).padStart(song.partLabel ? 3 : 2, '0') : '·') + '</span>' +
             (mixed && num ? '<span class="pr-part pr-part-' + parts[j] + '">' +
-              (parts[j] === 'strum' ? '扫弦' : '主音') + '</span>' : '') +
+              esc(partNames[parts[j]]) + '</span>' : '') +
             '<span class="pr-name">' + esc(title) + '</span>' +
             (approx ? '<span class="pr-approx">近似</span>' : '') +
             '<time>' + stamp(t, true) + '</time></button>').join('') +
@@ -115,7 +228,7 @@
     function useFocus(active) {
       enhanced = active;
       press('focus', active);
-      $('focus').title = active ? '切回现场原声' : '突出吉他，仍含乐队串音';
+      $('focus').title = active ? '切回'+original : '突出吉他，仍含乐队串音';
       if (active) {
         if (!focus) {
           focus = new Audio();
@@ -123,7 +236,9 @@
           focus.preservesPitch = true;
           on(focus, 'error', fallback);
           on(focus, 'loadedmetadata', () => alignFocus(true));
-          focus.src = focusTrack.url;
+          const trackURL = new URL(focusTrack.url, document.baseURI);
+          if (song.revision) trackURL.searchParams.set('v', song.revision);
+          focus.src = trackURL.href;
         }
         alignFocus(true);
       } else focus?.pause();
@@ -133,7 +248,7 @@
     function fallback() {
       if (!enhanced || destroyed) return;
       useFocus(false);
-      notify('增强音频无法播放，已恢复现场原声');
+      notify('增强音频无法播放，已恢复'+original);
     }
     function startFocus() {
       if (!enhanced || !focus || film.paused || destroyed) return;
@@ -145,7 +260,7 @@
       useFocus(false);
       click('focus', () => {
         useFocus(!enhanced);
-        notify(enhanced ? '吉他增强 · 仍含乐队串音' : '现场原声');
+        notify(enhanced ? '吉他增强 · 仍含乐队串音' : original);
       });
       on(film, 'play', startFocus);
       on(film, 'playing', startFocus);
@@ -156,6 +271,7 @@
       for (const type of ['waiting', 'pause', 'ended']) on(film, type, () => focus?.pause());
     }
     const now = () => pending ?? film.currentTime;
+    const syncLyrics = lyricTools ? mountLyrics(host, lyricTools, on, notify, now, abort.signal) : null;
     const locate = t => {
       let lo = 0, hi = rows.length;
       while (lo + 1 < hi) {
@@ -179,6 +295,7 @@
     }
     function sync() {
       const t = now(), index = locate(t);
+      syncLyrics?.(t);
       if (i !== index) {
         list.children[i]?.removeAttribute('aria-current');
         i = index;

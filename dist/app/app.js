@@ -26,6 +26,7 @@ function persist() {
 const last = s => state.progress[s.id];
 const favorite = s => state.hearts.includes(s.id);
 const recent = () => songs.filter(last).sort((a,b) => last(b).at - last(a).at);
+const isAlbum = s => s.id==='holy-mother' || s.id==='no-alibis';
 const video = s => s.files.find(f=>f.kind==='video');
 const count = s => s.phrases.filter(r=>r[2]).length;
 const pct = s => Math.min(100,100*(last(s)?.time||0)/(s.duration||1));
@@ -123,13 +124,23 @@ function switcher(s,mode){
     (s.cards?'<button class="btn soft"'+act(mode==='play'?'score':'play',s.id)+'>'+icon(mode==='play'?'BookOpen':'MonitorPlay')+(mode==='play'?'浏览全谱':'视频跟弹')+'</button>':'')+
     '<button class="btn soft"'+act('files',s.id)+'>'+icon('FolderOpen')+'谱件</button></div></div>';
 }
+function handClips(song) {
+  const extras = song.files.filter(file => file.kind === 'extra');
+  return extras.map((file, index) => {
+    const config = song[index ? 'hands' + (index + 1) : 'hands'];
+    if (config) return config;
+    // The original Neo-Soul package predates the hands descriptor.
+    if (song.id === 'neo-soul' && index === 0) {
+      return {first:34, last:42, label:'激进派', hint:'半速练习。小号数字为建议指序，时间对应原片。'};
+    }
+    return null;
+  });
+}
 function handButton(s){
-  if(!s.fingering || (!s.hands && !s.listening))return '';
-  const clips=s.hands?[s.hands]:[];
-  if(s.hands2)clips.push(s.hands2);
-  if(s.hands3)clips.push(s.hands3);
+  if (!s.fingering) return '';
+  const clips = handClips(s);
   const listen=s.listening?.length?'<button class="hand-btn"'+act('listen',s.id)+'>'+icon('AudioLines',17)+'原声与吉他对照</button>':'';
-  return listen+clips.map((clip,n)=>'<button class="hand-btn"'+act('hands',s.id)+' data-take="'+n+'">'+icon('Film',17)+esc(clip?.label||'演奏特写')+' · 半速看手</button>').join('');
+  return listen+clips.map((clip,n)=>clip ? '<button class="hand-btn"'+act('hands',s.id)+' data-take="'+n+'">'+icon('Film',17)+esc(clip.label||'演奏特写')+' · 半速看手</button>' : '').join('');
 }
 function showListening(s){
   const f=s.files.find(file=>file.kind==='comparison');
@@ -139,9 +150,10 @@ function showListening(s){
   const initial=clips.findIndex(q=>t>=q.source && t<q.right/30);
   dialog('原声与吉他对照','<div class="hands-box"><video playsinline controls aria-label="原声与吉他对照视频" src="'+esc(f.url)+'?v='+esc(s.revision)+'"></video>'+
     '<div class="hands-list comparison-parts" aria-label="对照乐句">'+clips.map((q,j)=>'<button type="button" data-clip="'+j+'">'+pad(q.first,3)+(q.last===q.first?'':'–'+pad(q.last,3))+'</button>').join('')+'</div>'+
-    '<div class="hands-copy"></div><div class="listen-actions"><button class="hand-btn" data-mix="original">A　现场原声</button><button class="hand-btn" data-mix="guitar">B　突出吉他</button><button class="hand-btn listen-back">回到全曲练这段</button></div>'+
+    '<div class="hands-copy"></div><div class="listen-actions"><button class="hand-btn" data-mix="original">A　'+(isAlbum(s)?'专辑原声':'现场原声')+'</button><button class="hand-btn" data-mix="guitar">B　突出吉他</button><button class="hand-btn listen-back">回到全曲练这段</button></div>'+
     '<p class="note">两遍均为原音高 0.75 倍速。B 用软件突出吉他，仍可能听到另一把琴和其他乐器。</p></div>',true);
   modal.classList.add('hands-modal');
+  if(s.id==='november-rain')modal.classList.add('goldtop-media');
   const movie=$('video',modal);
   const parts=Array.from(modal.querySelectorAll('[data-clip]'));
   const mixes=Array.from(modal.querySelectorAll('[data-mix]'));
@@ -150,7 +162,13 @@ function showListening(s){
     if(i!==j){
       i=j;
       parts.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===j)));
-      $('.hands-copy',modal).innerHTML='<strong>'+clock(clips[j].source)+'　</strong>'+esc(clips[j].note);
+      if (parts[j].parentElement.scrollHeight > parts[j].parentElement.clientHeight) {
+        const grid=parts[j].parentElement;
+        const pos=parts[j].getBoundingClientRect(), bounds=grid.getBoundingClientRect();
+        if(pos.top<bounds.top || pos.bottom>bounds.bottom)
+          grid.scrollTop+=pos.top-bounds.top-(grid.clientHeight-pos.height)/2;
+      }
+      $('.hands-copy',modal).innerHTML='<strong>'+clock(clips[j].source+(s.offset||0))+'　</strong>'+esc(clips[j].note);
     }
     mixes.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mix===pass)));
   };
@@ -181,12 +199,13 @@ function showHands(s, take=0){
   const f=s.files.filter(f=>f.kind==='extra')[take];
   if(!s.fingering||!f)return;
   const t=app.querySelector('video')?.currentTime || 0;
-  const config=[s.hands,s.hands2,s.hands3][take];
-  if(!config)return;
+  const config = handClips(s)[take];
+  if (!config) return;
   const parts=s.phrases.filter(r=>r[2]>=config.first&&r[2]<=config.last);
+  if (!parts.length) return;
   const start=parts[0][0];
   const pick=t>=start&&t<(config.end||s.phrases.at(-1)[0])?parts.filter(p=>p[0]<=t).at(-1):parts[0];
-  dialog(config.label+' · 双手慢练','<div class="hands-box"><video playsinline controls aria-label="半速双手特写" src="'+esc(f.url)+(s.revision?'?v='+esc(s.revision):'')+'"></video>'+
+  dialog(esc(config.label||'演奏特写')+' · 双手慢练','<div class="hands-box"><video playsinline controls aria-label="半速双手特写" src="'+esc(f.url)+(s.revision?'?v='+esc(s.revision):'')+'"></video>'+
     '<div class="hands-list" aria-label="特写选句">'+parts.map(([time,title,n])=>'<button type="button" data-phrase="'+n+'" title="'+esc(title)+'" aria-label="'+esc(n+' '+title)+'">'+pad(n,3)+'</button>').join('')+'</div>'+
     '<div class="hands-copy"></div><p class="note">'+esc(config.hint)+'</p>'+
     (s.hands2?'<button type="button" class="hand-btn resume-phrase">回到全曲练这句</button>':'')+'</div>',true);
@@ -194,11 +213,12 @@ function showHands(s, take=0){
   const movie=$('.hands-box video',modal);
   let active;
   const buttons=[...modal.querySelectorAll('.hands-list button')];
-  $('.hands-list',modal).style.gridTemplateColumns='repeat('+parts.length+',1fr)';
+  if(s.id==='november-rain')modal.classList.add('goldtop-media');
+  else $('.hands-list',modal).style.gridTemplateColumns='repeat('+parts.length+',1fr)';
   const show=n=>{
     if(active===n)return;
     active=n;
-    const note=s.fingering[n];
+    const note=s.fingering[n] || {};
     buttons.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.phrase===n)));
     $('.hands-copy',modal).innerHTML='<strong>'+esc(parts.find(p=>p[2]===n)[1])+'</strong>　'+esc(note.detail)+(note.reason?'<small>仍需听辨 · '+esc(note.reason)+'</small>':'');
   };
@@ -258,7 +278,10 @@ async function practice(s,mode,opts,token){
   else document.title = s.title+' · Fretroom';
   app.innerHTML=switcher(s,mode)+'<div id="stage"></div><div class="meta">'+
     (mode==='play'?handButton(s):'')+(s.tuning?'<span>'+esc(s.tuning)+' · '+esc(s.strings||'E A D G B e')+'</span>':'')+(s.bpm?'<span>'+s.bpm+' BPM</span>':'')+
-    (s.source?'<a href="'+esc(s.source)+'" target="_blank" rel="noopener noreferrer">'+icon('ExternalLink',15)+'原视频</a>':'')+
+    (mode==='play' && clip && s.id==='no-alibis'?'<div class="lrc-tools"><input hidden type="file" accept=".lrc" aria-label="选择本地 LRC 歌词">'+
+      '<button type="button" class="hand-btn" data-lrc-open title="仅在本页读取本地歌词，刷新后清空">导入 LRC 歌词</button>'+
+      '<button type="button" data-lrc-clear hidden>移除歌词</button></div>':'')+
+    (s.source?'<a href="'+esc(s.source)+'" target="_blank" rel="noopener noreferrer">'+icon('ExternalLink',15)+(isAlbum(s)?'原专辑':'原视频')+'</a>':'')+
     (mode!=='score'&&clip?'<button class="doclink" data-act="keys">'+icon('Keyboard',18)+'　快捷键</button>':'')+'</div>';
   $('#switcher').onchange=ev=>go((mode==='score'&&songById(ev.target.value).cards?'score':'play')+'/'+ev.target.value);
   const host=$('#stage');
@@ -267,7 +290,7 @@ async function practice(s,mode,opts,token){
     const src=clip.url ? clip.url+(s.revision?'?v='+s.revision:'') : await getFile(s,clip);
     if(token!==page)return;
     player=mountPlayer(host,s,src,{
-      time:opts.time??(resume(s)?last(s).time:(s.defaultPhrase?s.phrases.find(r=>r[2]===s.defaultPhrase)?.[0]:null)),rate:last(s)?.rate||1,autoplay:!!opts.start,
+      part:opts.part,time:opts.time??(resume(s)?last(s).time:(s.defaultPhrase?s.phrases.find(r=>r[2]===s.defaultPhrase)?.[0]:s.startTime??null)),rate:last(s)?.rate||1,autoplay:!!opts.start,
       onProgress(time,rate){
         state.progress[s.id]={time,rate,at:Date.now(),revision:s.revision};
         persist();
@@ -293,11 +316,23 @@ function route(opts={}) {
   player=null;
   if(localURL){URL.revokeObjectURL(localURL);localURL=null;}
   if(modal.open)modal.close();
-  const [name,id,phrase]=location.hash.slice(1).split('/');
+  const [name,id,phrase,part]=location.hash.slice(1).split('/');
   current=['play','score'].includes(name)?songById(id):null;
   if(name==='play' && current && /^[0-9]+$/.test(phrase) && Number(phrase)>0 && opts.time==null){
-    const cue=current.phrases?.find(row=>row[2]===Number(phrase));
-    if(cue)opts={...opts,time:cue[0]};
+    const version = new URLSearchParams(location.search).get('v');
+    const requested = Number(phrase);
+    let oldNumber = version === '28' ? current.previousNumbers?.[requested] : null;
+    // The 132-phrase edition included two backing replies. Links to those
+    // replies now cue the following lead entry, including its preparation.
+    if (current.id === 'wonderful-tonight' && current.revision === 'wt-3' &&
+        ['29','30','31'].includes(version) && requested <= 132) {
+      oldNumber = requested - Number(requested > 5) - Number(requested > 7);
+    }
+    const cue=current.phrases?.find(row=>row[2]===(oldNumber ?? Number(phrase)));
+    if(cue){
+      const selected=current.partLabel && (current.strumPhrases?.includes(cue[2]) ? 'arpeggio' : 'lead');
+      opts={...opts,time:cue[0],part:part===selected ? part : undefined};
+    }
   }
   app.classList.toggle('practice',!!current);
   document.body.dataset.theme = current?.theme || 'library';
@@ -321,7 +356,7 @@ function go(dest,opts={}) {
 }
 window.addEventListener('popstate',()=>route());
 function downloadList(s) {
-  const icons={audio:'AudioLines',pdf:'FileText',text:'FileText',video:'FileVideo',extra:'FileVideo',comparison:'FileVideo',gp:'FileMusic'};
+  const icons={audio:'AudioLines',subtitle:'FileText',pdf:'FileText',text:'FileText',video:'FileVideo',extra:'FileVideo',comparison:'FileVideo',gp:'FileMusic'};
   return s.files.map((f,i)=>'<div class="dl">'+icon(icons[f.kind],23)+'<div class="names"><h3 title="'+esc(f.name)+'">'+esc(f.label)+'</h3><p>'+esc(f.name.split('.').pop().toUpperCase())+'　'+bytes(f.size)+'</p></div>'+
     (s.listening && f.kind==='comparison'?'<button class="btn soft" '+act('listen',s.id)+'>播放</button>':'')+
     (s.fingering && f.kind==='extra'?'<button class="btn soft" '+act('hands',s.id)+' data-take="'+s.files.slice(0,i).filter(file=>file.kind==='extra').length+'">播放</button>':'')+
@@ -339,6 +374,141 @@ function files(s) {
   dialog(s.title,downloadList(s)+(s.custom?'<div class="actions"><button class="btn soft" '+act('edit',s.id)+'>'+icon('Pencil',15)+'修改信息</button><button class="btn soft" '+act('remove',s.id)+'>'+icon('Trash2',15)+'移除曲谱</button></div>':''));
 }
 function guide() {
+  if(current?.cards && current.id==='november-rain'){
+    const s=current;
+    // Look up the phrase containing each gesture, keeping rests in the timeline.
+    const at=t=>s.phrases.find((row,i,rows)=>row[0]<=t && t<(rows[i+1]?.[0]??s.duration));
+    const clips=[...new Set([278.2,357.5,402.4,404.5,414.8,450.5,481.3,483.4,552.5,616.6,635.2,672.4]
+      .map(at).filter(row=>row?.[2]))];
+    const bend=at(402.4);
+    const signs=[
+      ['C · Dm','和弦按指型写，C 指型的实音是 B。第 116、118 句字母表示八度手型的根音'],
+      ['let ring','换弦时保留前一个音。上下对齐的数字一起弹'],
+      ['↓ · ↑','和弦旁的短箭头指示下扫或上扫。x 表示闷音，> 表示重音'],
+      ['full · ½','沿弯箭头推全音或半音，向下弯时放回。¼ 和 ¾ 表示四分之一音和四分之三音'],
+      ['↑ full','品位正上方的竖直箭头表示预推弦。先推到标出的音高，再拨响'],
+      ['─┬─','高位横线表示保持推弦，短竖线表示在高处再拨。第 057、059、063 句换行时推弦仍须保持'],
+      ['H · P','沿弧线击弦或勾弦，右手只拨起音'],
+      ['sl.','沿斜线滑弦，有连弧时滑到目标品不另拨'],
+      ['(8) · ∿∿','括号表示延音，不用再拨。波浪线表示揉弦'],
+      ['节奏','看六线谱下方的符干和符杠。附点让原时值延长一半']
+    ];
+    dialog('识谱指南 · November Rain','<p class="hint">六根弦都降半音，从六弦到一弦依次为 Eb Ab Db Gb Bb Eb。一弦在最上方，数字写实际品位，照谱按即可。</p>'+
+      (bend?.[2]?'<img class="primer" src="media/'+s.id+'/cards/card-'+pad(bend[2],3)+'.png?v='+esc(s.revision)+'" alt="第 '+pad(bend[2],3)+' 句，'+esc(bend[1])+'">':'')+
+      '<p class="note">练 06:42 的第一段独奏时，先拨二弦 10 品记住音高。再回到 8 品，推到刚才的音高，稳住再补拨。</p>'+
+      '<div class="legend">'+signs.map(([a,b])=>'<p><b>'+esc(a)+'</b>'+esc(b)+'</p>').join('')+'</div>'+
+      '<p class="note">「只练分解」包含分解和弦和扫弦。「只播主音」跳到独奏与填句。标为「近似」的地方可以打开「原声与吉他对照」，再听一次现场的起音和收音。</p>'+
+      '<div class="section-links" role="group" aria-label="跟弹示例">'+clips.map(([t,title,n])=>'<button class="hand-btn" '+act('cue',s.id)+' data-time="'+t+'">'+pad(n,3)+'　'+esc(title)+'</button>').join('')+'</div>',true);
+    return;
+  }
+  if(current?.cards && current.id==='wonderful-tonight'){
+    const s=current;
+    // Keep the intervals intact, including rests. An example can be near the end of a phrase.
+    const clips=[...new Set([84.3,94.56,114.28,130.34,201.86,227.02,264.8,269.6,307.58,330.9,494.8,517.74]
+      .map(t=>s.phrases.find((row,i,rows)=>row[0]<=t && t<(rows[i+1]?.[0]??s.duration)))
+      .filter(row=>row?.[2]))];
+    const first=clips[0];
+    const signs=[
+      ['D/F#','和弦名写在谱线上方，斜杠后是和弦低音。只弹谱中列出的弦'],
+      ['let ring','前一个音继续响，换和弦时再收住。上下对齐的数字同时弹'],
+      ['full · ½ · ¾','沿曲线推全音、半音或四分之三音，曲线向下时放回'],
+      ['(10)','延续二弦 10 品的音，不用重新拨弦'],
+      ['H · P','沿弧线击弦、勾弦，右手只拨起音'],
+      ['sl.','沿斜线滑弦，有连弧时到目标品不另拨'],
+      ['∿∿∿','揉弦，让同一个音持续起伏']
+    ];
+    dialog('识谱指南 · Wonderful Tonight','<p class="hint">标准调弦 E A D G B E，一弦在上。主题先拨三弦 7 品，再把二弦 10 品的 A 推到 B。曲线降到 ½ 时只松半音，再推回 B，最后放回 A。</p>'+
+      (first?'<img class="primer" src="media/'+s.id+'/cards/card-'+pad(first[2],3)+'.png?v='+esc(s.revision)+'" alt="第 '+pad(first[2],3)+' 句，'+esc(first[1])+'">':'')+
+      '<div class="legend">'+signs.map(([a,b])=>'<p><b>'+esc(a)+'</b>'+esc(b)+'</p>').join('')+'</div>'+
+      '<p class="note">「只练分解」可跟着和弦名练换弦。「只播主音」跳过分解和休止段。尾奏 08:14 的一弦 18 品，先全推到 C，回到降 B 再推半音到 B。</p>'+
+      '<div class="section-links" role="group" aria-label="跟弹示例">'+clips.map(([t,title,n])=>'<button class="hand-btn" '+act('cue',s.id)+' data-time="'+t+'">'+pad(n,3)+'　'+esc(title)+'</button>').join('')+'</div>',true);
+    return;
+  }
+  if(current?.cards && current.id==='no-alibis'){
+    const s=current, rows=s.phrases.filter(r=>r[2]);
+    // Find the current cards again after a revised transcription moves phrase numbers.
+    const clips=[...new Set([7.8,20.78,29.6,138.1,204.88,262].map(t=>
+      rows.reduce((a,b)=>Math.abs(t-a[0])<=Math.abs(t-b[0])?a:b)))];
+    const first=clips[0];
+    const signs=[
+      ['full · ½ · ¼','沿弯箭头推全音、半音或四分之一音，曲线向下时放松'],
+      ['↑ full','品位上方的直箭头表示先推到位再拨响'],
+      ['H · P','弧线内击弦、勾弦，只拨第一个音'],
+      ['sl.','沿斜线滑弦，有连弧时落到目标品不另拨'],
+      ['∿∿∿','揉弦，保持尾音起伏'],
+      ['↓ · ↑','和弦旁的短箭头表示下扫、上扫，> 表示重音']
+    ];
+    dialog('识谱指南 · No Alibis','<p class="hint">标准调弦 E A D G B E，一弦在上。前奏从一弦 12 品的 E 推到升 F，后两次只松约半音再推回。最后沿下行曲线放回 E。</p>'+
+      '<img class="primer" src="media/'+s.id+'/cards/card-'+pad(first[2],3)+'.png?v='+esc(s.revision)+'" alt="'+esc(first[1])+'">'+
+      '<div class="legend">'+signs.map(([a,b])=>'<p><b>'+esc(a)+'</b>'+esc(b)+'</p>').join('')+'</div>'+
+      '<p class="note">推弦顶端的横线表示稳住音高，短竖线表示再拨一次。回落到 ½ 时，音高仍比原品高半音。括号里的品位不用重拨。</p>'+
+      '<p class="note">唱段自带双语歌词，英文随演唱逐词点亮。器乐段显示和弦与指法。导入的本地 LRC 仅在本页临时替换原字幕，移除后恢复视频原有画面。</p>'+
+      '<div class="section-links" role="group" aria-label="跟弹示例">'+clips.map(([t,title,n])=>'<button class="hand-btn" '+act('cue',s.id)+' data-time="'+t+'">'+pad(n,3)+'　'+esc(title)+'</button>').join('')+'</div>',true);
+    return;
+  }
+  if(current?.cards && current.id==='holy-mother' && count(current)>=97){
+    const s=current;
+    const clips=[[1,'前奏分解'],[2,'四弦击弦'],[13,'和弦展开'],[29,'切分扫弦'],[43,'慢推放回'],[61,'独奏起句'],[65,'半放再推'],[82,'预推放回'],[97,'勾弦滑出']];
+    const signs=[
+      ['H · P','弧线内击弦、勾弦，右手只拨第一个音'],
+      ['↓ · ↑','和弦下扫、上扫，短箭头轻扫'],
+      ['>','重音，略加重这一拨或这次扫弦'],
+      ['full · ½ · ¼','推高全音、半音或四分之一音'],
+      ['sl.','顺斜线滑弦，连弧内不另拨'],
+      ['∿∿∿','连续揉弦，保持尾音']
+    ];
+    dialog('识谱指南 · Holy Mother','<p class="hint">标准调弦 E A D G B E，一弦在上。第 002 句先拨五弦 7 品，再拨四弦 4 品，用无名指击到 6 品。接三弦 4 品，低音换回六弦 7 品。</p>'+
+      '<img class="primer" src="media/'+s.id+'/cards/card-002.png?v='+esc(s.revision)+'" alt="第 002 句，四弦 4 品击到 6 品">'+
+      '<div class="legend">'+signs.map(([a,b])=>'<p><b>'+esc(a)+'</b>'+esc(b)+'</p>').join('')+'</div>'+
+      '<p class="note">第 043 句的一弦 9 品沿弯箭头慢推全音，稳住后揉弦，再沿曲线放回。品位上方的直箭头表示先推后拨。高位横线表示保持推弦，短竖线表示再拨一次。</p>'+
+      '<p class="note">第 061 句从四弦 11 品接到三弦 13 品。二弦 14 品推到 full 后，曲线落到 ½ 表示仍比原品高半音。此时只松到 D，再推回升 D。括号里的品位不用重拨。</p>'+
+      '<div class="section-links" role="group" aria-label="跟弹示例">'+clips.map(([n,label])=>'<button class="hand-btn" '+act('cue',s.id)+' data-time="'+s.phrases.find(r=>r[2]===n)[0]+'">'+pad(n,3)+'　'+esc(label)+'</button>').join('')+'</div>',true);
+    return;
+  }
+  if(current?.cards && current.id==='with-or-without-you' && count(current)>=71){
+    const s=current;
+    const clips=[[1,'渐强与延音'],[4,'滑到十八品'],[9,'往返连滑'],[10,'八度泛音'],[11,'两拍三音'],[12,'隔弦主句'],[21,'换到十三品'],[37,'低八度回应'],[41,'上下扫弦'],[45,'泛音转实音'],[51,'尾奏双音'],[56,'同音换弦'],[63,'高把位滑出'],[71,'尾和弦分解']];
+    const signs=[
+      ['<','渐强，拨响后慢慢增大音量'],
+      ['(13)','沿连线保持原音，括号处不再拨'],
+      ['∿∿∿','揉弦，让音高轻微起伏'],
+      ['A.H.','八度人工泛音，数字写左手按的品位'],
+      ['let ring','换弦时让前一个音继续响'],
+      ['sl.','沿连弧下的斜线换品，目标音不另拨'],
+      ['sl. ↘','只有起点时，朝琴头滑出并收音'],
+      ['3','第 011 句符干下的括线内两拍弹三下'],
+      ['↓ · ↑','下扫、上扫，小箭头表示轻扫'],
+      ['>','重音，突出这一拨或这次扫弦']
+    ];
+    dialog('识谱指南 · The Edge','<p class="hint">现场原调 D♭，标准调弦从低到高为 E A D G B E。最上面是一弦。第 012 句先交替拨三弦 11 品和一弦 9 品，共三轮。三弦换到 10 品保持两拍，最后两列各把两个音一起拨响。</p>'+
+      '<img class="primer" alt="第 012 句，三弦与一弦交替，末尾并拨二弦和一弦" src="media/'+s.id+'/cards/card-012.png?v='+esc(s.revision)+'">'+
+      '<div class="legend">'+signs.map(([a,b])=>'<p><b>'+esc(a)+'</b>'+esc(b)+'</p>').join('')+'</div>'+
+      '<p class="note">第 010 句用人工泛音模拟高八度。左手依次按一弦 16、15、16 品，右手食指轻触按弦处与琴桥之间的中点，拨响后马上移开食指。第 045 句后半回到一弦 16 品实音。</p>'+
+      '<div class="section-links" role="group" aria-label="跟弹示例">'+clips.map(([n,label])=>'<button class="hand-btn" '+act('cue',s.id)+' data-time="'+s.phrases.find(r=>r[2]===n)[0]+'">'+pad(n,3)+'　'+esc(label)+'</button>').join('')+'</div>',true);
+    return;
+  }
+  if(current?.cards && current.id==='stairway-to-heaven' && count(current)>=123){
+    const s=current;
+    const clips=[[8,'宽揉放回'],[37,'两全音推弦'],[42,'连续推回'],[47,'推住再拨'],[48,'续推'],[91,'高音交替'],[97,'低三弦同滑'],[108,'十二弦分解'],[123,'长滑收尾']];
+    const signs=[['full','推全音，相当于两品'],['½ · ¼','半音或四分之一音'],['¾','四分之三音'],['1½ · 2','三个或四个半音'],['H · P','击弦、勾弦'],['∿∿∿','揉弦'],['sl.','按斜线滑动，连弧内不重拨'],['(7)','原品放回或延音，不重拨'],['x · >','闷音、重音'],['↓ · ↑','和弦下扫、上扫，小箭头轻扫']];
+    dialog('识谱指南 · Jimmy Page','<p class="hint">第 047 句把一弦 15 品的 G 推高到 A。高处横线表示继续推住，每道短竖线表示重新拨响。最后一次沿曲线放回。</p>'+
+      '<img class="primer" alt="第 047 句，保持推弦高度并连拨" src="media/'+s.id+'/cards/card-047.png?v='+esc(s.revision)+'">'+
+      '<div class="legend">'+signs.map(([a,b])=>'<p><b>'+esc(a)+'</b>'+esc(b)+'</p>').join('')+'</div>'+
+      '<p class="note">第 048、049 句的「续推」从括号里的 15 品开始。左手借上一音放回后的余音再推，右手等高位短竖线出现时才拨。十二弦按六组主弦记谱。</p>'+
+      '<div class="section-links">'+clips.map(([n,label])=>'<button class="hand-btn" '+act('cue',s.id)+' data-time="'+s.phrases.find(r=>r[2]===n)[0]+'">'+pad(n,3)+'　'+esc(label)+'</button>').join('')+'</div>',true);
+    return;
+  }
+  if(current?.cards && current.id==='concerto-for-electric-guitar' && count(current)>=329){
+    const s=current;
+    const clips=[[98,'预推接下滑'],[246,'连续滑弦'],[34,'预推半音'],[149,'保持后再拨'],[329,'双弦上滑']];
+    const signs=[['↑','从品位直上，先推到位再拨'],['sl.','沿斜线滑到目标品，弧线内不再拨'],['full','推高全音，相当于两品'],['½ · ¼','半音或四分之一音'],['¾','推高四分之三音'],['1½ · 2','三个或四个半音'],['H · P','击弦或勾弦'],['∿∿∿','揉弦'],['(17)','延音或回落，不重复拨弦'],['x · >','闷音或重音'],['/　\\','向高品滑或向低品滑']];
+    dialog('识谱指南 · Clapton','<p class="hint">第 098 句中，二弦 17 品先预推全音，拨响后沿曲线放回。接着滑到 15 品，再拨一次并揉弦。</p>'+
+      '<img class="primer" src="media/'+s.id+'/cards/card-098.png?v='+esc(s.revision)+'" alt="第 098 句，二弦 17 品预推后滑到 15 品">'+
+      '<div class="legend">'+signs.map(([a,b])=>'<p><b>'+esc(a)+'</b>'+esc(b)+'</p>').join('')+'</div>'+
+      '<p class="note">弯箭头从拨响后开始推。推住后再拨时，上方横线继续，短竖线表示新的音头。尾声 A 和弦上方单独的短直箭头表示扫向。</p>'+
+      '<div class="section-links">'+clips.map(([n,label])=>'<button class="hand-btn" '+act('cue',s.id)+' data-time="'+s.phrases.find(r=>r[2]===n)[0]+'">'+pad(n,3)+'　'+esc(label)+'</button>').join('')+'</div>',true);
+    return;
+  }
   const signs=[
     ['full','弯箭头表示推弦，full 推高全音'],['½ · ¼','半音或四分之一音'],
     ['↑','从品位竖直向上，预推到位再拨'],['sl.','沿斜线滑到目标品，连弧内不重复拨'],
