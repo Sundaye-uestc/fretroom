@@ -31,8 +31,16 @@ def score_package(path):
         return file
 
     for name in ['art', 'banner']:
-        if song.get(name):
-            asset(song[name])
+        relative = song.get(name)
+        if not relative:
+            continue
+        # Release ZIPs keep their cover and banner in a shared art directory.
+        if re.fullmatch(r'art/[A-Za-z0-9_-]+\.jpg', relative):
+            image = (DIST / relative).resolve()
+            require(image.parent == DIST.resolve() / 'art' and image.is_file(),
+                    f'Bad asset {relative}')
+        else:
+            asset(relative)
     for item in song['files']:
         file = asset(item['url'])
         item['size'] = file.stat().st_size

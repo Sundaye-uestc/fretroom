@@ -4,7 +4,27 @@
 
 下载并解压 [Fretroom](https://github.com/Sundaye-uestc/fretroom/archive/refs/heads/main.zip)，用浏览器打开 `dist/index.html`。自带原创练习 **First Light**，听两拍预备后跟着指板和六线谱弹奏。首次使用无需安装依赖，也无需登录。
 
-## 七曲练习包
+## 第二辑 · 六首练习包
+
+[全部单曲下载](https://github.com/Sundaye-uestc/fretroom/releases/tag/songbook-2026-12-17) · [六曲纯谱合集](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-17/Fretroom-TAB-Vol2.zip) · [SHA-256 校验文件](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-17/SHA256SUMS.txt)
+
+六首共 735 句。点击曲名下载单曲包，完整解压后打开包内的 `index.html`。每首包含横版同步跟弹视频、逐句谱卡、原声与吉他对照，以及 GP5、PDF 和 TXT 三种谱件。四首现场曲目另附 15 段半速手部特写。
+
+| 曲目 | 演奏者 | 乐句 | 下载大小 |
+| --- | --- | ---: | ---: |
+| [Wonderful Tonight](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-17/Fretroom-wonderful-tonight.zip) | [Eric Clapton](https://www.bilibili.com/video/BV1PUyDBZE78/) | 130 | 264.5 MiB |
+| [Stairway to Heaven](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-17/Fretroom-stairway-to-heaven.zip) | [Led Zeppelin · Jimmy Page](https://www.bilibili.com/video/BV1f9VrzeEmR/?t=372) | 124 | 269.9 MiB |
+| [With or Without You](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-17/Fretroom-with-or-without-you.zip) | [U2 · The Edge](https://www.bilibili.com/video/BV1CU4y1u7Y5/) | 71 | 174.5 MiB |
+| [Holy Mother](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-17/Fretroom-holy-mother.zip) | [Eric Clapton](https://music.apple.com/us/album/holy-mother/1647253341?i=1647254083) | 104 | 114.9 MiB |
+| [No Alibis](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-17/Fretroom-no-alibis.zip) | [Eric Clapton](https://music.apple.com/us/album/no-alibis/1646560232?i=1646560685) | 133 | 136.5 MiB |
+| [November Rain](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-17/Fretroom-november-rain.zip) | [Guns N' Roses · Slash](https://www.bilibili.com/video/BV1Ab4y1a7nW/) | 173 | 452.5 MiB |
+
+- 《Wonderful Tonight》采用 130 句修订版，已移除两句疑似伴奏吉他的回应。主音和分解可以分开练。
+- 《Stairway to Heaven》选取 1973 年纽约现场 06:12 至片尾的演奏。
+- 《November Rain》按 Slash 的降半音调弦记谱，从六弦到一弦为 E♭ A♭ D♭ G♭ B♭ E♭。其余五首均为标准调弦。
+- 《Holy Mother》和《No Alibis》为录音室版，横版视频内有同步歌词。标有「近似」的乐句可在播放器中查看听辨疑点。
+
+## 第一辑 · 七首练习包
 
 [全部单曲下载](https://github.com/Sundaye-uestc/fretroom/releases/tag/songbook-2026-12-14) · [七曲纯谱合集](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-14/Fretroom-TAB.zip) · [Purple Rain 单轨 GP5](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-14/Purple-Rain-Syracuse-1985.gp5)
 
@@ -21,6 +41,10 @@
 | [Concerto for Electric Guitar](https://github.com/Sundaye-uestc/fretroom/releases/download/songbook-2026-12-14/Fretroom-concerto-for-electric-guitar.zip) | [Eric Clapton](https://www.bilibili.com/video/BV1BFuQz2Eaw/) | 417 | 648.9 MiB |
 
 《Purple Rain》的 GP5 按整场演出计时，03:16 左右开始主音，主独奏可跳至第 034 句。标有「近似」的乐句仍有局部听写疑点。
+
+## 把多首歌放进同一个曲库
+
+两辑共 13 首、1,705 句。使用最新的播放器源码，把各单曲包内的 `media/` 子目录和 `art/` 下的 JPG 封面分别复制到播放器的 `dist/media/` 和 `dist/art/`。保留每首歌的文件夹名。运行 `python3 scripts/bundle.py` 后打开 `dist/local.html`，即可在同一页切换曲目。单独使用任一离线包无需这一步。
 
 ## 播放器预览
 

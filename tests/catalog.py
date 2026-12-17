@@ -48,6 +48,25 @@ class Packages(unittest.TestCase):
         self.assertNotIn('private-study', (self.dist/'app/example.js').read_text(encoding='utf-8'))
         self.assertIn('app/catalog.js', (self.dist/'local.html').read_text(encoding='utf-8'))
 
+    def test_release_artwork(self):
+        art = self.dist/'art'
+        art.mkdir()
+        (art/'study-wide.jpg').write_bytes(b'cover')
+        self.song['banner'] = 'art/study-wide.jpg'
+        self.save()
+        self.assertEqual(bundle.score_package(self.score)['banner'], self.song['banner'])
+
+    def test_release_artwork_cannot_escape(self):
+        art = self.dist/'art'
+        art.mkdir()
+        (art/'other.jpg').symlink_to(self.source/'first-light.txt')
+        for path in ('art/other.jpg', 'art/../media/other/cover.jpg', 'art/missing.jpg'):
+            with self.subTest(path=path):
+                self.song['art'] = path
+                self.save()
+                with self.assertRaisesRegex(ValueError, 'Bad asset'):
+                    bundle.score_package(self.score)
+
     def test_invalid_time(self):
         self.song['phrases'][1][0] = 0
         self.save()
